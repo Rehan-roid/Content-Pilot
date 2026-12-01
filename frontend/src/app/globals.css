@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+/* `collapsed:` applies when the desktop sidebar is folded into an icon rail. */
+@custom-variant collapsed (&:where([data-sidebar="collapsed"] *));
+
+/*
+ * Design tokens (Option B: "Signal").
+ * Use these through Tailwind: bg-canvas, text-ink, text-muted, bg-marigold…
+ * Tailwind turns each into a CSS variable, so dark mode only has to
+ * redefine the variables below; no `dark:` classes needed anywhere.
+ */
+@theme {
+  --color-canvas: #f4f5f8;
+  --color-surface: #ffffff;
+  --color-ink: #1b2340;
+  --color-muted: #4a5272;
+  --color-line: #d3d7e3;
+  --color-track: #eceef4;
+  --color-chip: #e9ebf2;
+  --color-steel: #8e95ae;
+  --color-marigold: #f2b01e;
+  --color-marigold-hover: #e3a210;
+  /* Text on marigold stays dark in both themes. */
+  --color-on-marigold: #1b2340;
+  --color-marigold-soft: #fbe7b0;
+  --color-marigold-ink: #6b4a00;
+  --color-good: #1b6b47;
+  --color-good-soft: #e3f3ea;
+  --color-warn: #8a4b08;
+  --color-warn-soft: #fdf0dc;
+  --color-bad: #a8321f;
+  --color-bad-soft: #fbe6e2;
+
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", sans-serif;
+}
+
+/* Dark theme: same names, night values. Text colours keep 4.5:1 on surface. */
+@layer base {
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --color-canvas: #11141d;
+    --color-surface: #1a1f2c;
+    --color-ink: #e8ebf4;
+    --color-muted: #a6adc4;
+    --color-line: #353c52;
+    --color-track: #2a3043;
+    --color-chip: #232939;
+    --color-steel: #7d86a3;
+    --color-marigold-hover: #f6c044;
+    --color-marigold-soft: #3b2f11;
+    --color-marigold-ink: #f5cf74;
+    --color-good: #74d3a4;
+    --color-good-soft: #163327;
+    --color-warn: #f1b863;
+    --color-warn-soft: #382914;
+    --color-bad: #ff9a86;
+    --color-bad-soft: #3c1e1a;
+  }
+
+  /* Without JavaScript, follow the operating system. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      color-scheme: dark;
+      --color-canvas: #11141d;
+      --color-surface: #1a1f2c;
+      --color-ink: #e8ebf4;
+      --color-muted: #a6adc4;
+      --color-line: #353c52;
+      --color-track: #2a3043;
+      --color-chip: #232939;
+      --color-steel: #7d86a3;
+      --color-marigold-hover: #f6c044;
+      --color-marigold-soft: #3b2f11;
+      --color-marigold-ink: #f5cf74;
+      --color-good: #74d3a4;
+      --color-good-soft: #163327;
+      --color-warn: #f1b863;
+      --color-warn-soft: #382914;
+      --color-bad: #ff9a86;
+      --color-bad-soft: #3c1e1a;
+    }
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-marigold);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
