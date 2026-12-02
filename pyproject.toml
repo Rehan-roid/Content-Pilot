@@ -1,9 +1,5 @@
 # ---------------------------------------------------------------------------
-# CreatorPilot — Python project configuration (shared foundation)
-#
-# Runtime dependencies are intentionally empty. Each module owner adds what
-# their module needs on their own branch, pinned at that point, so this file
-# never pre-commits the team to a stack nobody has evaluated yet.
+# CreatorPilot — Python project configuration
 #
 # The importable package is `app`, sourced from `backend/`:
 #     pip install -e ".[dev]"   ->   import app.features ...
@@ -20,13 +16,32 @@ description = "CreatorPilot — Creator Intelligence OS backend"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "CreatorPilot team" }]
-dependencies = []
+dependencies = [
+  "fastapi>=0.115.0,<1.0.0",
+  "uvicorn[standard]>=0.32.0,<1.0.0",
+  "pydantic>=2.9.0,<3.0.0",
+  "pydantic-settings>=2.6.0,<3.0.0",
+  "sqlalchemy>=2.0.30,<3.0.0",
+  "alembic>=1.13.0,<2.0.0",
+  "psycopg[binary]>=3.2.0,<4.0.0",
+  "redis>=5.0.0,<7.0.0",
+  "httpx>=0.27.0,<1.0.0",
+  "feedparser>=6.0.11,<7.0.0",
+  "pyjwt>=2.9.0,<3.0.0",
+  "bcrypt>=4.0.1,<5.0.0",
+  "email-validator>=2.1.0,<3.0.0",
+  "python-multipart>=0.0.12,<1.0.0",
+  "pillow>=10.4.0,<13.0.0",
+  "numpy>=1.26.0,<3.0.0",
+  "opencv-python>=4.10.0,<5.0.0",
+]
 
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0",
   "ruff>=0.6",
   "mypy>=1.10",
+  "types-redis>=4.6.0",
 ]
 
 # --- Packaging: `backend/` is the source root, `app/` is the package -------
@@ -58,6 +73,10 @@ warn_redundant_casts = true
 warn_unused_ignores = true
 no_implicit_optional = true
 check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["feedparser", "cv2"]
+ignore_missing_imports = true
 
 # --- Pytest ---------------------------------------------------------------
 [tool.pytest.ini_options]

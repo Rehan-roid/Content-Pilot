@@ -1,11 +1,8 @@
 # ---------------------------------------------------------------------------
 # CreatorPilot — local development infrastructure
 #
-# Only the agreed baseline services are defined here: PostgreSQL for
-# persistence and Redis for caching plus API-quota accounting.
-#
-# There are deliberately no application containers: the API and web images are
-# added by their owners (Members 3 and 4) once those entrypoints exist.
+# Baseline services (db, cache) start with `docker compose up -d`.
+# The API container uses the optional `api` profile (`docker compose --profile api up -d`).
 # ---------------------------------------------------------------------------
 
 name: creatorpilot
@@ -45,6 +42,30 @@ services:
       timeout: 5s
       retries: 5
 
+  api:
+    profiles: ["api"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-creatorpilot}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-creatorpilot}
+      REDIS_URL: redis://cache:6379/0
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    volumes:
+      - api_data:/app/var
+
 volumes:
   db_data:
   cache_data:
+  api_data:
