@@ -1,9 +1,11 @@
 # ---------------------------------------------------------------------------
 # CreatorPilot — M1 AI Feature Extraction Engine configuration
 #
-# Phase 1 foundation only: minimal runtime dependencies, PEP 420 namespace
-# packages across the documented directory tree, CPU-first execution, and no
-# automatic model downloads during installation.
+# Phase 2A adds optional dependency groups for local video processing
+# (`opencv-python-headless`, `numpy`) and local Whisper transcription
+# (`faster-whisper`). System FFmpeg (`ffmpeg` and `ffprobe` on PATH) is
+# required at runtime for container metadata probing and video-to-audio
+# extraction. Model weights are never downloaded automatically on install.
 # ---------------------------------------------------------------------------
 
 [build-system]
@@ -23,6 +25,18 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+video = [
+  "numpy>=1.26,<3.0",
+  "opencv-python-headless>=4.9,<5.0",
+]
+whisper = [
+  "faster-whisper>=1.0,<2.0",
+]
+phase2a = [
+  "numpy>=1.26,<3.0",
+  "opencv-python-headless>=4.9,<5.0",
+  "faster-whisper>=1.0,<2.0",
+]
 dev = [
   "pytest>=8.0",
   "ruff>=0.6",

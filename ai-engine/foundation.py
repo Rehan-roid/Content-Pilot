@@ -373,6 +373,27 @@ def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(f"{ENGINE_LOGGER_NAME}.{cleaned}")
 
 
+def validate_media_file(media_path: Path | str, *, label: str = "media") -> Path:
+    """Validate that a local media path exists, is a regular file, and is non-empty."""
+    resolved = Path(media_path)
+    if not resolved.exists():
+        raise MediaInputError(
+            f"Input {label} file does not exist.",
+            context={"path": resolved.name, "label": label},
+        )
+    if not resolved.is_file():
+        raise MediaInputError(
+            f"Input {label} path is not a regular file.",
+            context={"path": resolved.name, "label": label},
+        )
+    if resolved.stat().st_size <= 0:
+        raise MediaInputError(
+            f"Input {label} file is empty.",
+            context={"path": resolved.name, "label": label},
+        )
+    return resolved
+
+
 def require_optional_dependency(package_name: str, *, purpose: str) -> ModuleType:
     """Import an optional Phase 2 dependency lazily or raise a typed error."""
     try:

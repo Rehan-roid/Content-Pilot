@@ -1,8 +1,18 @@
-# CreatorPilot — M1 AI Engine Phase 1 foundation dependencies
-# Heavy local ML/media libraries (Whisper, CLIP, Silero VAD, Librosa, OpenCV,
-# FFmpeg bindings) are intentionally omitted in Phase 1 so installation does
-# not pull large runtimes or trigger model weight downloads.
-
+# CreatorPilot — M1 AI Engine dependencies
+#
+# Core foundation packages (installed by default):
 pydantic>=2.7,<3.0
 pydantic-settings>=2.2,<3.0
 python-dotenv>=1.0,<2.0
+
+# Optional Phase 2A local media/model extras (install explicitly via
+# `pip install -e ".[phase2a]"` or `pip install -e ".[video]"` / `".[whisper]"`):
+#   numpy>=1.26,<3.0
+#   opencv-python-headless>=4.9,<5.0
+#   faster-whisper>=1.0,<2.0
+#
+# System requirement (external binary, not a Python package):
+#   FFmpeg (`ffmpeg` and `ffprobe` available on PATH) is required for full
+#   container/codec metadata probing and extracting audio tracks from video files.
+#   Weights for faster-whisper are stored locally under MODEL_DIR and are never
+#   downloaded automatically during installation.

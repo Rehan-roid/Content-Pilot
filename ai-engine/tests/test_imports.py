@@ -14,7 +14,7 @@ from audio.pacing import PacingAnalyzer
 from audio.speaker_diarization import SpeakerDiarizer
 from audio.transcription import AudioTranscriber
 from audio.vad import VoiceActivityDetector
-from foundation import AIEngineSettings, BaseFeatureExtractor
+from foundation import AIEngineSettings, BaseFeatureExtractor, MediaInputError
 from fusion.feature_builder import FeatureBuilder
 from fusion.timestamp_alignment import TimestampAligner
 from text.language_features import LanguageFeatureExtractor
@@ -104,17 +104,24 @@ def test_extractors_initialize_and_build_provenance(
     assert provenance.extracted_at.tzinfo is not None
 
 
-def test_phase2_methods_do_not_return_fake_outputs() -> None:
+def test_phase2_deferred_modules_and_input_validation() -> None:
     settings = AIEngineSettings()
     dummy_path = Path("nonexistent.bin")
 
-    with pytest.raises(NotImplementedError):
+    # Phase 2A modules validate real media inputs rather than returning fake outputs
+    with pytest.raises(MediaInputError):
         FrameExtractor(settings).extract(dummy_path)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(MediaInputError):
         AudioTranscriber(settings).transcribe(dummy_path)
+    empty_bundle = FeatureBuilder(settings).build([], media_id="media-1")
+    assert empty_bundle["record_count"] == 0
+
+    # Phase 2B-2E modules remain unimplemented in Phase 2A
     with pytest.raises(NotImplementedError):
         ImageEmbeddingExtractor(settings).extract([dummy_path])
     with pytest.raises(NotImplementedError):
         SentimentAnalyzer(settings).analyze(["sample"])
     with pytest.raises(NotImplementedError):
-        FeatureBuilder(settings).build([], media_id="media-1")
+        VoiceActivityDetector(settings).detect(dummy_path)
+    with pytest.raises(NotImplementedError):
+        TimestampAligner(settings).align([])
