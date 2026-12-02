@@ -1,0 +1,8 @@
+# CreatorPilot — M1 AI Engine Phase 1 foundation dependencies
+# Heavy local ML/media libraries (Whisper, CLIP, Silero VAD, Librosa, OpenCV,
+# FFmpeg bindings) are intentionally omitted in Phase 1 so installation does
+# not pull large runtimes or trigger model weight downloads.
+
+pydantic>=2.7,<3.0
+pydantic-settings>=2.2,<3.0
+python-dotenv>=1.0,<2.0

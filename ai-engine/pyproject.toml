@@ -1,0 +1,94 @@
+# ---------------------------------------------------------------------------
+# CreatorPilot — M1 AI Feature Extraction Engine configuration
+#
+# Phase 1 foundation only: minimal runtime dependencies, PEP 420 namespace
+# packages across the documented directory tree, CPU-first execution, and no
+# automatic model downloads during installation.
+# ---------------------------------------------------------------------------
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "creatorpilot-ai-engine"
+version = "0.1.0"
+description = "CreatorPilot M1 AI Feature Extraction Engine"
+requires-python = ">=3.11"
+authors = [{ name = "CreatorPilot M1" }]
+dependencies = [
+  "pydantic>=2.7,<3.0",
+  "pydantic-settings>=2.2,<3.0",
+  "python-dotenv>=1.0,<2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+  "mypy>=1.10",
+]
+
+# --- Packaging: PEP 420 namespace packages, no extra __init__.py needed ----
+[tool.setuptools]
+py-modules = ["foundation"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = [
+  "video*",
+  "audio*",
+  "vision*",
+  "text*",
+  "fusion*",
+  "model_adapters*",
+]
+namespaces = true
+
+# --- Pytest -----------------------------------------------------------------
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+
+# --- Ruff -------------------------------------------------------------------
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+  "foundation",
+  "video",
+  "audio",
+  "vision",
+  "text",
+  "fusion",
+  "model_adapters",
+]
+
+# --- Mypy -------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.11"
+files = [
+  "foundation.py",
+  "video",
+  "audio",
+  "vision",
+  "text",
+  "fusion",
+  "model_adapters",
+  "tests",
+]
+namespace_packages = true
+explicit_package_bases = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+no_implicit_optional = true
+check_untyped_defs = true
