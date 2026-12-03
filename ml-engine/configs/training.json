@@ -1,0 +1,15 @@
+{
+  "seed": 13,
+  "test_fraction": 0.2,
+  "holdout_creator_fraction": 0.2,
+  "n_folds": 4,
+  "min_train": 20,
+  "models": {
+    "performance_model": { "target": "log2_view_ratio", "alpha": 5.0 },
+    "quality_model": { "target": "avg_view_pct", "alpha": 8.0 },
+    "suitability_model": { "target": "avg_view_pct", "alpha": 8.0 },
+    "demand_model": { "target": "beat_baseline", "alpha": 5.0 },
+    "clip_scoring_model": { "target": "clip_engagement", "alpha": 5.0 },
+    "retention_model": { "target": "window_exit_rate", "alpha": 5.0 }
+  }
+}

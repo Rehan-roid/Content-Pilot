@@ -1,0 +1,60 @@
+# ---------------------------------------------------------------------------
+# CreatorPilot — M2 ML & Analytics engine
+#
+# On-disk layout follows the team structure document (`ml-engine/src/...`);
+# the importable package is `ml_engine`, mapped from `src/`:
+#     pip install -e ml-engine   ->   import ml_engine.models.retention_model
+#
+# The runtime is dependency-free pure Python on purpose: every model here is
+# a transparent heuristic prior plus an optional linear correction learned
+# from a creator's own history, so it runs anywhere the backend runs and its
+# contributions are exactly explainable. Heavier learners can be added later
+# behind the same `Prediction` contract.
+# ---------------------------------------------------------------------------
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "creatorpilot-ml-engine"
+version = "0.1.0"
+description = "CreatorPilot M2 ML & Analytics engine: models, evaluation, experimentation"
+requires-python = ">=3.11"
+authors = [{ name = "CreatorPilot M2" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+  "mypy>=1.10",
+]
+
+[tool.setuptools]
+package-dir = { "ml_engine" = "src" }
+packages = [
+  "ml_engine",
+  "ml_engine.datasets",
+  "ml_engine.features",
+  "ml_engine.models",
+  "ml_engine.creator_baselines",
+  "ml_engine.training",
+  "ml_engine.inference",
+  "ml_engine.evaluation",
+  "ml_engine.explainability",
+  "ml_engine.experimentation",
+  "ml_engine.registry",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra"
