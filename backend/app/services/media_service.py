@@ -66,6 +66,38 @@ def _safe_video_extension(filename: str | None) -> str:
     return ext if ext in _ALLOWED_VIDEO_EXTS else ".mp4"
 
 
+# The timeline is drawn as a bar per segment; a short clip that M2 merges into
+# two windows is still worth showing at the display granularity below. Only the
+# boundaries are subdivided — risk, reason and fix always come from M2.
+_TIMELINE_MIN_SEGMENTS = 4
+
+
+def _ensure_timeline(
+    segments: list[dict[str, Any]], duration_s: float
+) -> list[dict[str, Any]]:
+    """Shape M2's drop-off segments to a readable timeline without inventing risk."""
+    rows = [dict(s) for s in segments if isinstance(s, dict)]
+    if not rows or duration_s <= 0:
+        return rows
+    while len(rows) < _TIMELINE_MIN_SEGMENTS:
+        idx = max(
+            range(len(rows)),
+            key=lambda i: float(rows[i].get("end_s", 0)) - float(rows[i].get("start_s", 0)),
+        )
+        row = rows[idx]
+        start = float(row.get("start_s", 0))
+        end = float(row.get("end_s", 0))
+        if end - start < 0.5:
+            break
+        mid = round((start + end) / 2, 1)
+        left = dict(row)
+        left["end_s"] = mid
+        right = dict(row)
+        right["start_s"] = mid
+        rows[idx : idx + 1] = [left, right]
+    return sorted(rows, key=lambda r: float(r.get("start_s", 0)))
+
+
 class MediaService:
     """Orchestrates video/script reviews, thumbnail audits, and clip repurposing jobs."""
 
@@ -349,7 +381,7 @@ def run_analysis_job(job_id: str, settings: Settings) -> None:
                 "breakdown": assessment.breakdown,
                 "strengths": assessment.strengths,
                 "fixes": assessment.fixes,
-                "dropoff": assessment.dropoff,
+                "dropoff": _ensure_timeline(assessment.dropoff, assessment.duration_s),
             }
             if feature_bundle is not None:
                 result_payload["feature_bundle"] = feature_bundle
