@@ -4,6 +4,7 @@ import importlib
 import logging
 from typing import cast
 
+from app.core.config import Settings
 from app.services.engines.kit_generator import LocalContentKitGenerator
 from app.services.engines.media_features import LocalFeatureExtractor
 from app.services.engines.scoring_engine import LocalScoringIntelligence
@@ -16,16 +17,23 @@ from app.services.ports import (
 logger = logging.getLogger(__name__)
 
 
-def resolve_feature_extractor() -> FeatureExtractorPort:
-    """Resolve `app.features` extractor if implemented by Member 1, else fallback."""
+def resolve_feature_extractor(settings: Settings | None = None) -> FeatureExtractorPort:
+    """Resolve `app.features` extractor implemented by Member 1, else fallback if absent."""
     try:
         mod = importlib.import_module("app.features")
-        factory = getattr(mod, "get_feature_extractor", None)
-        if callable(factory):
-            return cast(FeatureExtractorPort, factory())
-    except Exception as exc:  # pragma: no cover - defensive integration hook
-        logger.debug("Using local feature extractor fallback: %s", exc)
-    return LocalFeatureExtractor()
+    except ModuleNotFoundError as exc:  # pragma: no cover - defensive integration hook
+        if exc.name == "app.features":
+            logger.debug("`app.features` package not present; using local fallback.")
+            return LocalFeatureExtractor()
+        raise
+
+    factory = getattr(mod, "get_feature_extractor", None)
+    if not callable(factory):
+        raise RuntimeError("`app.features` must export a callable `get_feature_extractor`.")
+
+    if settings is not None:
+        return cast(FeatureExtractorPort, factory(settings))
+    return cast(FeatureExtractorPort, factory())
 
 
 def resolve_scoring_intelligence() -> ScoringIntelligencePort:
