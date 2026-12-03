@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import UploadFile
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -77,7 +78,7 @@ class MediaService:
         self._db = db
         self._settings = settings
         self._accounts = accounts
-        self._features = resolve_feature_extractor()
+        self._features = resolve_feature_extractor(settings)
         self._scoring = resolve_scoring_intelligence()
 
     async def start_analysis(
@@ -201,8 +202,10 @@ class MediaService:
                 code="empty_image",
             )
 
-        features = self._features.extract_thumbnail_features(
-            raw, title=(title or "").strip() or None
+        features = await run_in_threadpool(
+            self._features.extract_thumbnail_features,
+            raw,
+            title=(title or "").strip() or None,
         )
         assessment = self._scoring.evaluate_thumbnail(features)
 
@@ -295,7 +298,7 @@ class MediaService:
 def run_analysis_job(job_id: str, settings: Settings) -> None:
     """Background worker that runs video or script analysis and persists results."""
     runtime = get_runtime(settings)
-    features_port = resolve_feature_extractor()
+    features_port = resolve_feature_extractor(settings)
     scoring_port = resolve_scoring_intelligence()
 
     with runtime.session_factory() as db:
@@ -309,12 +312,22 @@ def run_analysis_job(job_id: str, settings: Settings) -> None:
             db.commit()
 
             niche = job.input_niche or "Creator education"
+            feature_bundle: dict[str, Any] | None = None
             if job.input_path:
-                video_feats = features_port.extract_video_features(
-                    job.input_path,
-                    title=job.input_title,
-                    niche=niche,
-                )
+                bundle_fn = getattr(features_port, "extract_video_with_bundle", None)
+                if callable(bundle_fn):
+                    video_feats, feature_bundle = bundle_fn(
+                        job.input_path,
+                        title=job.input_title,
+                        niche=niche,
+                        media_id=job.id,
+                    )
+                else:
+                    video_feats = features_port.extract_video_features(
+                        job.input_path,
+                        title=job.input_title,
+                        niche=niche,
+                    )
                 job.progress = 0.7
                 db.commit()
                 assessment = scoring_port.evaluate_video_analysis(video_feats)
@@ -330,7 +343,7 @@ def run_analysis_job(job_id: str, settings: Settings) -> None:
             else:
                 raise BadRequestError("No video or script found for this review.")
 
-            job.result_json = {
+            result_payload: dict[str, Any] = {
                 "overall_score": assessment.overall_score,
                 "duration_s": assessment.duration_s,
                 "breakdown": assessment.breakdown,
@@ -338,6 +351,10 @@ def run_analysis_job(job_id: str, settings: Settings) -> None:
                 "fixes": assessment.fixes,
                 "dropoff": assessment.dropoff,
             }
+            if feature_bundle is not None:
+                result_payload["feature_bundle"] = feature_bundle
+
+            job.result_json = result_payload
             job.status = "done"
             job.progress = 1.0
             job.error = None
@@ -364,7 +381,7 @@ def run_analysis_job(job_id: str, settings: Settings) -> None:
 def run_repurposing_job(job_id: str, settings: Settings) -> None:
     """Background worker that finds short-form clips in an uploaded video."""
     runtime = get_runtime(settings)
-    features_port = resolve_feature_extractor()
+    features_port = resolve_feature_extractor(settings)
     scoring_port = resolve_scoring_intelligence()
 
     with runtime.session_factory() as db:
@@ -385,16 +402,26 @@ def run_repurposing_job(job_id: str, settings: Settings) -> None:
             niche = prefs.niche if prefs else "Creator education"
             language = prefs.language if prefs else "English"
 
-            video_feats = features_port.extract_video_features(
-                job.input_path,
-                title=job.input_title,
-                niche=niche,
-            )
+            feature_bundle: dict[str, Any] | None = None
+            bundle_fn = getattr(features_port, "extract_video_with_bundle", None)
+            if callable(bundle_fn):
+                video_feats, feature_bundle = bundle_fn(
+                    job.input_path,
+                    title=job.input_title,
+                    niche=niche,
+                    media_id=job.id,
+                )
+            else:
+                video_feats = features_port.extract_video_features(
+                    job.input_path,
+                    title=job.input_title,
+                    niche=niche,
+                )
             job.progress = 0.7
             db.commit()
 
             clips = scoring_port.score_clips(video_feats, niche=niche, language=language)
-            job.result_json = {
+            result_payload: dict[str, Any] = {
                 "clips": [
                     {
                         "id": c.id,
@@ -408,6 +435,9 @@ def run_repurposing_job(job_id: str, settings: Settings) -> None:
                     for c in clips
                 ]
             }
+            if feature_bundle is not None:
+                result_payload["feature_bundle"] = feature_bundle
+            job.result_json = result_payload
             job.status = "done"
             job.progress = 1.0
             job.error = None

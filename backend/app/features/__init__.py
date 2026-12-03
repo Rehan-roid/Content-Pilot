@@ -1,6 +1,7 @@
-"""Feature extraction: audio, visual, transcript and pacing signals from media.
+"""Member 1 multimodal AI feature extraction integration package for CreatorPilot."""
 
-Owner: Member 1. Consumes media and integration input; returns normalised,
-provenance-carrying signals. Must not score, rank, predict or call an LLM, and
-must not import ml/, intelligence/, recommendations/ or llm/.
-"""
+from __future__ import annotations
+
+from app.features.m1_adapter import M1FeatureExtractor, get_feature_extractor
+
+__all__ = ["M1FeatureExtractor", "get_feature_extractor"]
