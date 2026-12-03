@@ -1,0 +1,5 @@
+# CreatorPilot M2 ML engine — runtime has no third-party dependencies.
+# Development tooling only:
+pytest>=8.0
+ruff>=0.6
+mypy>=1.10

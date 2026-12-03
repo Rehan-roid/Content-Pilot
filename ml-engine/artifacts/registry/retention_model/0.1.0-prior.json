@@ -1,0 +1,17 @@
+{
+  "artefact": {
+    "correction": null,
+    "model_id": "retention_model",
+    "version": "0.1.0"
+  },
+  "card": {
+    "baseline_metrics": {},
+    "dataset_fingerprint": "",
+    "metrics": {},
+    "model_id": "retention_model",
+    "n_samples": 0,
+    "notes": "Expert prior weights only; no learned correction (not trained on real data yet).",
+    "trained_at": "2026-12-03T17:41:29.715518+00:00",
+    "version": "0.1.0-prior"
+  }
+}
