@@ -1,0 +1,16 @@
+# The root .gitignore excludes every `data/`, `models/` and `artifacts/`
+# directory. Inside ml-engine those names are source folders, so re-include
+# the folders themselves while still keeping real data and weights out.
+!/src/models/
+!/data/
+/data/**/*
+!/data/*/
+!/data/**/.gitkeep
+!/data/data_cards/*.md
+!/artifacts/
+/artifacts/*
+!/artifacts/.gitkeep
+
+# Trained model cards and weights (small JSON) are versioned so the team shares them.
+!/artifacts/registry/
+!/artifacts/registry/**

@@ -1,0 +1,59 @@
+{
+  "artefact": {
+    "correction": {
+      "alpha": 8.0,
+      "coefficients": [
+        -0.07342082852642975,
+        0.028604128320356175,
+        0.07397604337366043,
+        -0.047459641946959896,
+        0.0,
+        -0.1425271129598729
+      ],
+      "feature_names": [
+        "niche_similarity",
+        "past_topic_performance",
+        "format_match",
+        "title_overlap_ratio",
+        "language_match",
+        "length_deviation"
+      ],
+      "intercept": -0.12657696941818017,
+      "kind": "RidgeRegressor",
+      "means": [
+        0.48838326039131247,
+        0.5666723135882793,
+        0.6605794696686014,
+        0.3361952518255008,
+        1.0,
+        0.5889233540067402
+      ],
+      "n_samples": 427280,
+      "stds": [
+        0.31526569785486475,
+        0.24451547974171495,
+        0.31166709072184456,
+        0.25181448576236687,
+        1.0,
+        0.33178554459781817
+      ]
+    },
+    "model_id": "suitability_model",
+    "version": "0.1.0"
+  },
+  "card": {
+    "baseline_metrics": {
+      "mae": 0.48863067600862076
+    },
+    "dataset_fingerprint": "e541d181e15db6a1",
+    "metrics": {
+      "mae": 0.48141358460566197,
+      "n_test": 238494.0
+    },
+    "model_id": "suitability_model",
+    "n_samples": 427280,
+    "notes": "Trained on YouNiverse (CC BY 4.0) public YouTube metadata, target beat_baseline. Starting weights plus a learned ridge correction.",
+    "trained_at": "2026-12-03T19:30:54.438652+00:00",
+    "version": "0.3.0-youniverse"
+  }
+}

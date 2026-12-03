@@ -44,7 +44,11 @@ def resolve_scoring_intelligence() -> ScoringIntelligencePort:
         if callable(factory):
             return cast(ScoringIntelligencePort, factory())
     except Exception as exc:  # pragma: no cover - defensive integration hook
-        logger.debug("Using local scoring intelligence fallback: %s", exc)
+        logger.warning(
+            "M2 scoring intelligence unavailable (%s: %s); falling back to the local engine.",
+            type(exc).__name__,
+            exc,
+        )
     return LocalScoringIntelligence()
 
 
