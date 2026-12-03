@@ -14,8 +14,9 @@ import json
 import logging
 import re
 import sys
+import wave
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
@@ -216,9 +217,16 @@ class AIEngineSettings(BaseSettings):
     allow_model_download: bool = False
     offline_mode: bool = True
     whisper_model_name: str = "base"
-    clip_model_name: str = "ViT-B-32"
+    clip_model_name: str = "openai/clip-vit-base-patch32"
     clip_pretrained: str | None = None
+    yunet_model_filename: str = "face_detection_yunet_2023mar.onnx"
+    ocr_lang: str = "en"
+    ocr_version: str = "PP-OCRv5"
     vad_model_name: str = "silero_vad"
+    fasttext_model_filename: str = "lid.176.bin"
+    spacy_model_name: str = "en_core_web_sm"
+    sentiment_model_name: str = "cardiffnlp/twitter-roberta-base-sentiment-latest"
+    text_embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
 
     @field_validator("app_env", "device", mode="before")
     @classmethod
@@ -234,7 +242,18 @@ class AIEngineSettings(BaseSettings):
             return value.strip().upper()
         return value
 
-    @field_validator("whisper_model_name", "clip_model_name", "vad_model_name")
+    @field_validator(
+        "whisper_model_name",
+        "clip_model_name",
+        "yunet_model_filename",
+        "ocr_lang",
+        "ocr_version",
+        "vad_model_name",
+        "fasttext_model_filename",
+        "spacy_model_name",
+        "sentiment_model_name",
+        "text_embedding_model_name",
+    )
     @classmethod
     def _validate_non_empty_name(cls, value: str) -> str:
         stripped = value.strip()
@@ -392,6 +411,49 @@ def validate_media_file(media_path: Path | str, *, label: str = "media") -> Path
             context={"path": resolved.name, "label": label},
         )
     return resolved
+
+
+def validate_audio_file(audio_path: Path | str) -> Path:
+    """Validate that an audio file exists, is non-empty, and (for WAV) has frames."""
+    resolved = validate_media_file(audio_path, label="audio")
+    if resolved.suffix.lower() == ".wav":
+        try:
+            with wave.open(str(resolved), "rb") as wav_handle:
+                if wav_handle.getnframes() <= 0 or wav_handle.getframerate() <= 0:
+                    raise MediaInputError(
+                        "Input WAV audio file contains zero audio frames.",
+                        context={"audio": resolved.name},
+                    )
+        except wave.Error as exc:
+            raise MediaInputError(
+                "Input WAV audio file is invalid or corrupt.",
+                context={"audio": resolved.name},
+            ) from exc
+    return resolved
+
+
+def validate_timestamps_alignment(
+    items: Sequence[Any],
+    timestamps_seconds: Sequence[float] | None,
+) -> list[float] | None:
+    """Validate optional per-frame timestamps against input item sequence."""
+    if timestamps_seconds is None:
+        return None
+    if len(timestamps_seconds) != len(items):
+        raise MediaInputError(
+            "timestamps_seconds length must match input item count.",
+            context={"items": len(items), "timestamps": len(timestamps_seconds)},
+        )
+    validated: list[float] = []
+    for idx, ts in enumerate(timestamps_seconds):
+        val = float(ts)
+        if not (val >= 0.0) or val == float("inf"):
+            raise MediaInputError(
+                "timestamps_seconds values must be finite and non-negative.",
+                context={"index": idx, "timestamp": ts},
+            )
+        validated.append(round(val, 6))
+    return validated
 
 
 def require_optional_dependency(package_name: str, *, purpose: str) -> ModuleType:

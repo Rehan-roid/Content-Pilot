@@ -7,7 +7,6 @@ speech-to-text transcription.
 
 from __future__ import annotations
 
-import wave
 from pathlib import Path
 from typing import Any
 
@@ -16,12 +15,11 @@ from foundation import (
     AIEngineSettings,
     BaseModelAdapter,
     FeatureExtractionError,
-    MediaInputError,
     ModelLoadError,
     ModelSpec,
     require_optional_dependency,
     resolve_device,
-    validate_media_file,
+    validate_audio_file,
 )
 
 
@@ -183,18 +181,4 @@ class WhisperAdapter(BaseModelAdapter):
 
 def validate_audio_input(audio_path: Path | str) -> Path:
     """Validate that an audio file exists, is non-empty, and (for WAV) has frames."""
-    resolved = validate_media_file(audio_path, label="audio")
-    if resolved.suffix.lower() == ".wav":
-        try:
-            with wave.open(str(resolved), "rb") as wav_handle:
-                if wav_handle.getnframes() <= 0 or wav_handle.getframerate() <= 0:
-                    raise MediaInputError(
-                        "Input WAV audio file contains zero audio frames.",
-                        context={"audio": resolved.name},
-                    )
-        except wave.Error as exc:
-            raise MediaInputError(
-                "Input WAV audio file is invalid or corrupt.",
-                context={"audio": resolved.name},
-            ) from exc
-    return resolved
+    return validate_audio_file(audio_path)

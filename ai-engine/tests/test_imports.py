@@ -108,20 +108,40 @@ def test_phase2_deferred_modules_and_input_validation() -> None:
     settings = AIEngineSettings()
     dummy_path = Path("nonexistent.bin")
 
-    # Phase 2A modules validate real media inputs rather than returning fake outputs
+    # Phase 2A-2D modules handle empty or invalid inputs cleanly without fake outputs
     with pytest.raises(MediaInputError):
         FrameExtractor(settings).extract(dummy_path)
     with pytest.raises(MediaInputError):
         AudioTranscriber(settings).transcribe(dummy_path)
+    with pytest.raises(MediaInputError):
+        VoiceActivityDetector(settings).detect(dummy_path)
+    with pytest.raises(MediaInputError):
+        AudioFeatureExtractor(settings).extract(dummy_path)
+    with pytest.raises(MediaInputError):
+        NoiseQualityAnalyzer(settings).analyze(dummy_path)
+    with pytest.raises(MediaInputError):
+        PacingAnalyzer(settings).analyze([], duration_seconds=0.0)
+    with pytest.raises(MediaInputError):
+        VisualFeatureExtractor(settings).extract([dummy_path])
+    with pytest.raises(MediaInputError):
+        FaceTracker(settings).track([dummy_path])
+    with pytest.raises(MediaInputError):
+        OCRExtractor(settings).extract([dummy_path])
+    with pytest.raises(MediaInputError):
+        LanguageFeatureExtractor(settings).extract("   ")
+    assert ImageEmbeddingExtractor(settings).extract([]) == []
+    assert TranscriptFeatureExtractor(settings).extract([]) == []
+    assert SentimentAnalyzer(settings).analyze([]) == []
+    assert TextEmbeddingExtractor(settings).extract([]) == []
+    assert TopicExtractor(settings).extract(["too short"])[0].name == "topic_extraction_status"
+    assert TimestampAligner(settings).align([]) == []
     empty_bundle = FeatureBuilder(settings).build([], media_id="media-1")
     assert empty_bundle["record_count"] == 0
 
-    # Phase 2B-2E modules remain unimplemented in Phase 2A
+    # Remaining deferred modules keep NotImplementedError
     with pytest.raises(NotImplementedError):
-        ImageEmbeddingExtractor(settings).extract([dummy_path])
+        SpeakerDiarizer(settings).diarize(dummy_path)
     with pytest.raises(NotImplementedError):
-        SentimentAnalyzer(settings).analyze(["sample"])
+        EmotionFeatureExtractor(settings).extract(dummy_path)
     with pytest.raises(NotImplementedError):
-        VoiceActivityDetector(settings).detect(dummy_path)
-    with pytest.raises(NotImplementedError):
-        TimestampAligner(settings).align([])
+        ThumbnailMetricsExtractor(settings).extract(dummy_path)
