@@ -72,9 +72,7 @@ def _safe_video_extension(filename: str | None) -> str:
 _TIMELINE_MIN_SEGMENTS = 4
 
 
-def _ensure_timeline(
-    segments: list[dict[str, Any]], duration_s: float
-) -> list[dict[str, Any]]:
+def _ensure_timeline(segments: list[dict[str, Any]], duration_s: float) -> list[dict[str, Any]]:
     """Shape M2's drop-off segments to a readable timeline without inventing risk."""
     rows = [dict(s) for s in segments if isinstance(s, dict)]
     if not rows or duration_s <= 0:
