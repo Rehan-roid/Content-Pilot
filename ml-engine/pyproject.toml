@@ -35,6 +35,7 @@ dev = [
 package-dir = { "ml_engine" = "src" }
 packages = [
   "ml_engine",
+  "ml_engine.datasets",
   "ml_engine.features",
   "ml_engine.models",
   "ml_engine.creator_baselines",
