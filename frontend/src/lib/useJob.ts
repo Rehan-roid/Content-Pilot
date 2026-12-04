@@ -6,9 +6,16 @@ import type { JobStatus } from "./types";
 
 type JobResult = { status: JobStatus; progress: number; error: string | null };
 
+/** Consecutive polling failures tolerated before the UI reports an error. */
+const MAX_POLL_FAILURES = 3;
+
 /**
  * Starts a long backend job (video analysis, clip finding) and polls it
  * until it finishes. Returns the latest result plus helpers for the UI.
+ *
+ * A network blip or a 5xx is retried a few times before giving up: the job
+ * keeps running on the server, so abandoning the poll on the first error
+ * would strand a finished result behind an error message.
  */
 export function useJob<T extends JobResult>(
   start: (form: FormData) => Promise<{ id: string }>,
@@ -41,11 +48,18 @@ export function useJob<T extends JobResult>(
   useEffect(() => {
     if (!jobId) return;
     let cancelled = false;
+    let failures = 0;
+
+    function retryable(err: unknown): boolean {
+      if (!(err instanceof ApiError)) return true;
+      return err.status === 0 || err.status >= 500;
+    }
 
     async function poll() {
       try {
         const next = await get(jobId!);
         if (cancelled) return;
+        failures = 0;
         setResult(next);
         if (next.status === "failed") setError(next.error ?? "Processing failed.");
         if (next.status === "queued" || next.status === "processing") {
@@ -53,6 +67,11 @@ export function useJob<T extends JobResult>(
         }
       } catch (err) {
         if (cancelled) return;
+        failures += 1;
+        if (retryable(err) && failures <= MAX_POLL_FAILURES) {
+          timer.current = setTimeout(poll, intervalMs);
+          return;
+        }
         setError(err instanceof ApiError ? err.message : "Lost contact with the server.");
       }
     }

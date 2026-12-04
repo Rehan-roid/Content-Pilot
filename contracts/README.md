@@ -9,9 +9,9 @@ contracts/
                 # recommendations, content kits, LLM requests/responses
 ```
 
-Both directories are intentionally empty. Nothing here is implemented in the foundation branch:
-the first schema is written when the first consumer needs it, by its producer, with all four
-owners reviewing.
+`openapi/openapi.json` is generated from the running FastAPI app (`app.main:app`) and has to be
+regenerated with it whenever a route changes. `schemas/` stays empty until the first shared
+payload is needed: it is written by its producer, with all four owners reviewing.
 
 ## Rules
 

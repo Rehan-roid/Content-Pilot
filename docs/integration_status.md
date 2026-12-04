@@ -73,3 +73,29 @@ re-verified during this integration.
 - A video upload driven from the UI was **not** exercised: the browser tooling
   cannot set a file picker. Video upload was verified through the API with a
   generated 30 s MP4; script review was verified through the UI.
+
+## Job lifecycle
+
+- `POST /api/v1/analysis` and `POST /api/v1/repurposing` store the upload, create a
+  `processing_jobs` row at `queued` / `0.05` and answer `202` with the job id.
+- The work then runs as a FastAPI background task **inside the API process**: the row moves to
+  `processing` / `0.25`, extraction finishes at `0.7`, and the job ends `done` / `1.0` with
+  `result_json`. A failure is terminal: `failed` / `1.0` with a message in `error`.
+- The uploaded file is deleted in the worker's `finally` block and `input_path` is cleared in
+  the same commit, so a row never points at a file that no longer exists.
+- A background task does not survive a restart. On startup `reconcile_stale_jobs` marks rows
+  left `queued` or `processing` for more than an hour as failed with a retry message,
+  instead of letting the UI poll a job no worker will ever finish.
+- The frontend polls the job and retries a network failure or a `5xx` up to three times
+  before showing an error; retrying is safe because polling is a `GET`.
+
+## Authentication
+
+- `Authorization: Bearer <token>` on the product routes; health stays open. A token is revoked
+  by its `jti` in `revoked_tokens`, and Google OAuth codes and states are single-use with an
+  expiry.
+- In development an anonymous request maps to the seeded demo user
+  (`ALLOW_ANONYMOUS_DEMO_USER`). Production forces that off: a request without a token gets
+  `401 missing_token` instead of demo data.
+- `APP_ENV=production` refuses to start without a real `SECRET_KEY`; the development default
+  is never accepted in production.

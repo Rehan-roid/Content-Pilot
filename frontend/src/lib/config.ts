@@ -1,14 +1,19 @@
 /**
  * Where the backend lives, and whether to use sample data instead.
  *
- * Sample data is on when NEXT_PUBLIC_USE_MOCKS=true, or when no API URL is
- * set. A banner on every screen says so, so sample numbers are never
- * mistaken for real ones.
+ * Sample data is on only when `NEXT_PUBLIC_USE_MOCKS=true`. A missing
+ * `NEXT_PUBLIC_API_URL` also falls back to sample data in development, so a
+ * fresh checkout still renders; a production build never does that silently,
+ * it calls the configured API and shows the real error instead.
+ * A banner on every screen says when sample data is in use.
  */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
 
+const explicitMocks = process.env.NEXT_PUBLIC_USE_MOCKS;
+
 export const USE_MOCKS =
-  process.env.NEXT_PUBLIC_USE_MOCKS === "true" || API_URL === "";
+  explicitMocks === "true" ||
+  (explicitMocks !== "false" && API_URL === "" && process.env.NODE_ENV !== "production");
 
 /**
  * Sign-in is switched off for now: anyone can open the app and connect a
