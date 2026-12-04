@@ -5,6 +5,7 @@ import secrets
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -46,12 +47,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             cache_store.close()
             reset_runtime()
 
-    application = FastAPI(
-        title=resolved.app_name,
-        version="0.1.0",
-        description="CreatorPilot — Creator Intelligence OS HTTP API",
-        lifespan=lifespan,
-    )
+    import inspect
+
+    fastapi_kwargs: dict[str, Any] = {
+        "title": resolved.app_name,
+        "version": "0.1.0",
+        "description": "CreatorPilot — Creator Intelligence OS HTTP API",
+        "lifespan": lifespan,
+    }
+    if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
+        fastapi_kwargs["telemetry"] = {
+            "tracing": False,
+            "metrics": False,
+            "logs": False,
+        }
+    application = FastAPI(**fastapi_kwargs)
 
     application.add_middleware(
         CORSMiddleware,
