@@ -14,3 +14,9 @@
 # Trained model cards and weights (small JSON) are versioned so the team shares them.
 !/artifacts/registry/
 !/artifacts/registry/**
+
+# `datasets/` is excluded by the root rules too; the M2 dataset code is source.
+!/src/datasets/
+!/src/datasets/**
+# ...but never the byte-code caches the re-include would otherwise let through.
+__pycache__/
