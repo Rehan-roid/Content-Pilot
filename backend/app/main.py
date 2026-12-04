@@ -27,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        application.state.settings = resolved
         resolved.ensure_directories()
         runtime = get_runtime(resolved)
         init_database(runtime)

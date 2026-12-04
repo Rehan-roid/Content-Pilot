@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+#: Placeholder signing key. `APP_ENV=production` refuses to start with it.
+_DEV_SECRET_KEY = "dev-only-secret-key-change-in-production-min-32-bytes"
 
 
 class Settings(BaseSettings):
@@ -49,7 +52,7 @@ class Settings(BaseSettings):
     rss_feed_urls: str = ""
 
     # Security and auth
-    secret_key: str = "dev-only-secret-key-change-in-production-min-32-bytes"
+    secret_key: str = _DEV_SECRET_KEY
     access_token_expire_minutes: int = Field(default=60 * 24 * 30, ge=5)
     oauth_code_ttl_seconds: int = Field(default=300, ge=30)
     google_client_id: str = ""
@@ -58,12 +61,24 @@ class Settings(BaseSettings):
     allow_dev_google_oauth: bool = True
     auth_auto_provision_on_login: bool = True
     enforce_usage_limits: bool = True
+    #: Anonymous requests resolve to the seeded demo account. Development and
+    #: test only: production requires a bearer token unless explicitly enabled.
+    allow_anonymous_demo_user: bool = True
 
     # Local artefact paths and limits
     data_dir: Path = Path("var/data")
     model_dir: Path = Path("var/models")
     max_upload_mb: int = Field(default=500, ge=1)
     max_thumbnail_mb: int = Field(default=15, ge=1)
+
+    def model_post_init(self, __context: Any) -> None:
+        """Reject unsafe production defaults before the app starts serving."""
+        if self.app_env != "production":
+            return
+        if self.secret_key == _DEV_SECRET_KEY:
+            raise ValueError("SECRET_KEY must be set to a unique value when APP_ENV=production.")
+        if "allow_anonymous_demo_user" not in self.model_fields_set:
+            self.allow_anonymous_demo_user = False
 
     @property
     def uploads_dir(self) -> Path:

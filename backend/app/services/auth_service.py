@@ -252,8 +252,18 @@ class AuthService:
             self._db.commit()
 
     def resolve_user(self, token: str | None) -> User:
-        """Resolve authenticated user from Bearer token, or demo user when anonymous."""
+        """Resolve the caller from a Bearer token.
+
+        Anonymous requests may only fall back to the seeded demo account when the
+        environment allows it; production requires an explicit session token.
+        """
         if not token:
+            if not self._settings.allow_anonymous_demo_user:
+                raise AuthenticationError(
+                    "Sign in to continue.",
+                    title="Sign in required",
+                    code="missing_token",
+                )
             user = self._db.scalar(select(User).where(User.id == DEMO_USER_ID))
             if user is None:
                 ensure_seed_data(self._db)

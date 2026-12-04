@@ -282,3 +282,43 @@ def test_register_validation_and_404_problem_details(client: TestClient) -> None
         assert miss.status_code == 404
         assert miss.headers["content-type"].startswith("application/problem+json")
         assert isinstance(miss.json()["detail"], str)
+
+
+def test_production_requires_sign_in_for_anonymous_callers(tmp_path: Path) -> None:
+    from app.core.config import Settings
+    from app.db.session import reset_runtime
+    from app.main import create_app
+
+    production = Settings(
+        app_env="production",
+        secret_key="production-secret-key-at-least-32-bytes",
+        database_url=f"sqlite:///{(tmp_path / 'prod.db').as_posix()}",
+        db_fallback_to_sqlite=False,
+        redis_url="",
+        data_dir=tmp_path / "data",
+        model_dir=tmp_path / "models",
+        sqlite_fallback_path=tmp_path / "prod.db",
+        youtube_api_key="",
+        news_api_key="",
+        rss_feed_urls="",
+    )
+    assert production.allow_anonymous_demo_user is False
+
+    reset_runtime()
+    try:
+        with TestClient(create_app(production)) as prod_client:
+            resp = prod_client.get("/api/v1/me")
+            assert resp.status_code == 401
+            assert resp.headers["content-type"].startswith("application/problem+json")
+            assert resp.json()["code"] == "missing_token"
+    finally:
+        reset_runtime()
+
+
+def test_production_refuses_placeholder_secret_key() -> None:
+    import pytest
+
+    from app.core.config import Settings
+
+    with pytest.raises(ValueError, match="SECRET_KEY"):
+        Settings(app_env="production")
