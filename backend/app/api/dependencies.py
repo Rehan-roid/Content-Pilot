@@ -23,8 +23,11 @@ from app.services.media_service import MediaService
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def get_app_settings() -> Settings:
-    """FastAPI dependency returning application settings."""
+def get_app_settings(request: Request) -> Settings:
+    """Return the settings this app instance was created with."""
+    resolved = getattr(request.app.state, "settings", None)
+    if isinstance(resolved, Settings):
+        return resolved
     return get_settings()
 
 

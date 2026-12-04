@@ -10,6 +10,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY pyproject.toml README.md ./
 COPY backend ./backend
+# The M1/M2 adapters import these from the repository, not from a package:
+# without them a container silently degrades to the local fallback engines.
+COPY ai-engine ./ai-engine
+COPY intelligence ./intelligence
+COPY recommendation-engine ./recommendation-engine
+COPY ml-engine ./ml-engine
 
 RUN pip install --no-cache-dir -e .
 

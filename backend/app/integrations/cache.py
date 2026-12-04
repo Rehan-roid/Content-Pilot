@@ -141,11 +141,12 @@ class CacheAndQuotaStore:
         client = self._get_redis()
         if client is not None:
             try:
-                current_raw = cast(str | None, client.get(quota_key))
+                current_raw: Any = client.get(quota_key)
                 current = int(current_raw) if current_raw is not None else 0
                 if current + units > effective_limit:
                     return False
-                new_val = int(client.incrby(quota_key, units))
+                new_val: Any = client.incrby(quota_key, units)
+                new_val = int(new_val)
                 if new_val == units:
                     client.expire(quota_key, window)
                 return True
