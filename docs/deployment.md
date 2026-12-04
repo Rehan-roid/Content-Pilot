@@ -17,6 +17,9 @@ without those directories the container still starts but degrades to the fallbac
 
 The web image inlines every `NEXT_PUBLIC_*` value at build time. An image built without an API
 origin cannot be pointed at one with a run-time environment variable: rebuild it.
+`API_INTERNAL_URL` is the one exception, and it is server-side only: it is read at run time
+and tells the Next.js server where to reach the API, while the browser keeps using
+`NEXT_PUBLIC_API_URL`.
 
 ## Local, with compose
 
@@ -26,9 +29,10 @@ docker compose --profile api up -d --build        # + the API on :8000
 docker compose --profile web up -d --build        # + the web app on :3000
 ```
 
-`web` does not declare `depends_on`: profiles are independent, so start `api` first if you
-want the dashboard to reach it. The browser loads the app from `localhost`, so
-`NEXT_PUBLIC_API_URL=http://localhost:8000` is correct for a local compose stack.
+`web` does not declare `depends_on`: profiles are independent, so start `api` first.
+The browser loads the app from `localhost`, so `NEXT_PUBLIC_API_URL=http://localhost:8000`
+is correct, and compose gives the container `API_INTERNAL_URL=http://api:8000` for the
+server-side calls it makes over the compose network.
 
 ## Building by hand
 

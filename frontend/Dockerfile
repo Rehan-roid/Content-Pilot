@@ -21,6 +21,8 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_USE_MOCKS=$NEXT_PUBLIC_USE_MOCKS \
     NEXT_PUBLIC_AUTH_ENABLED=$NEXT_PUBLIC_AUTH_ENABLED
 
+# API_INTERNAL_URL is read at run time, not inlined: set it on the container
+# (compose does, as http://api:8000) when the server reaches the API elsewhere.
 RUN npm run build
 
 EXPOSE 3000

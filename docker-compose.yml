@@ -78,6 +78,11 @@ services:
         NEXT_PUBLIC_USE_MOCKS: "false"
         NEXT_PUBLIC_AUTH_ENABLED: ${NEXT_PUBLIC_AUTH_ENABLED:-false}
     restart: unless-stopped
+    environment:
+      # Calls made by the Next.js server go over the compose network: inside
+      # this container `localhost:8000` is the container itself, not the API.
+      # The browser still uses NEXT_PUBLIC_API_URL (the build argument above).
+      API_INTERNAL_URL: http://api:8000
     ports:
       - "${WEB_PORT:-3000}:3000"
 

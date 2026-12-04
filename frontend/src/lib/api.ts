@@ -8,7 +8,7 @@
  * Calls made on the server (Server Components, Server Actions) pass the
  * session token, which is sent as "Authorization: Bearer <token>".
  */
-import { API_URL, USE_MOCKS } from "./config";
+import { API_URL, apiUrl, USE_MOCKS } from "./config";
 import * as mock from "@/mocks/api";
 import type {
   Account,
@@ -38,7 +38,7 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await fetch(`${apiUrl()}${path}`, {
       ...init,
       headers: {
         Accept: "application/json",
