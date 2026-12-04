@@ -16,6 +16,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
 from app.db.session import get_runtime, init_database, reset_runtime
 from app.integrations.cache import CacheAndQuotaStore
+from app.services.media_service import reconcile_stale_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         resolved.ensure_directories()
         runtime = get_runtime(resolved)
         init_database(runtime)
+        reconcile_stale_jobs(runtime)
         cache_store = CacheAndQuotaStore(resolved)
         application.state.cache_store = cache_store
         logger.info(

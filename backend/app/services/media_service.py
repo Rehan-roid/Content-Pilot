@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +14,7 @@ from app.core.config import Settings
 from app.core.errors import AppError, BadRequestError, NotFoundError, PayloadTooLargeError
 from app.core.security import generate_id
 from app.db.models import ProcessingJob, ThumbnailAudit, User, UserPreferences
-from app.db.session import get_runtime
+from app.db.session import DatabaseRuntime, get_runtime
 from app.services.account_service import AccountService
 from app.services.adapters import resolve_feature_extractor, resolve_scoring_intelligence
 
@@ -94,6 +94,41 @@ def _ensure_timeline(segments: list[dict[str, Any]], duration_s: float) -> list[
         right["start_s"] = mid
         rows[idx : idx + 1] = [left, right]
     return sorted(rows, key=lambda r: float(r.get("start_s", 0)))
+
+
+def reconcile_stale_jobs(
+    runtime: DatabaseRuntime,
+    *,
+    stale_after_minutes: int = 60,
+) -> int:
+    """Fail jobs an earlier process left queued or processing.
+
+    A job runs as an in-process background task, so a restart, a crash or a
+    killed container leaves its row behind with no worker to finish it. The UI
+    would poll that row forever; marking it failed tells the creator to retry
+    and explains why. Returns the number of rows marked failed.
+    """
+    cutoff = datetime.now(UTC) - timedelta(minutes=stale_after_minutes)
+    with runtime.session_factory() as db:
+        stale = db.scalars(
+            select(ProcessingJob).where(
+                ProcessingJob.status.in_(("queued", "processing")),
+                ProcessingJob.updated_at < cutoff,
+            )
+        ).all()
+        if not stale:
+            return 0
+        for job in stale:
+            if job.input_path:
+                Path(job.input_path).unlink(missing_ok=True)
+            job.input_path = None
+            job.status = "failed"
+            job.progress = 1.0
+            job.error = "We lost track of this job while the server restarted. Try again."
+            job.completed_at = datetime.now(UTC)
+        db.commit()
+        logger.warning("Marked %d stale job(s) as failed", len(stale))
+        return len(stale)
 
 
 class MediaService:

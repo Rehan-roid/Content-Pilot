@@ -28,8 +28,10 @@ frontend — is a bug, not a convenience.
 - **Errors:** RFC 9457 `application/problem+json` with `type`, `title`, `status`, `detail` and a
   stable machine-readable `code`. No stack traces, provider messages or secrets in a response.
 - **Pagination:** cursor-based (`limit`, `cursor`, `next_cursor`) for any list that can grow.
-- **Numbers:** scores are floats in `[0, 1]` unless a schema explicitly documents another range.
-  Every score carries the model or rubric identifier that produced it.
+- **Numbers:** scores inside the engines are floats in `[0, 1]`; a response may rescale one for
+  display, as `overall_score` and the thumbnail `overall` do (integers in `[0, 100]`). A client
+  never has to guess which scale it received. Every score carries the model or rubric
+  identifier that produced it.
 - **Provenance:** any payload derived from an external source records that source and its
   retrieval time. A number without provenance is not a decision input.
 - **Secrets:** never in a request or response body. Provider credentials stay server-side.

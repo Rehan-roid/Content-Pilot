@@ -2,7 +2,8 @@
 # CreatorPilot — local development infrastructure
 #
 # Baseline services (db, cache) start with `docker compose up -d`.
-# The API container uses the optional `api` profile (`docker compose --profile api up -d`).
+# The API and web images sit behind the optional `api` and `web` profiles:
+#     docker compose --profile api --profile web up -d --build
 # ---------------------------------------------------------------------------
 
 name: creatorpilot
@@ -64,6 +65,21 @@ services:
         condition: service_healthy
     volumes:
       - api_data:/app/var
+
+  web:
+    profiles: ["web"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # NEXT_PUBLIC_* values are inlined into the browser bundle at build
+        # time; change one and the image has to be rebuilt.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_USE_MOCKS: "false"
+        NEXT_PUBLIC_AUTH_ENABLED: ${NEXT_PUBLIC_AUTH_ENABLED:-false}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:3000"
 
 volumes:
   db_data:

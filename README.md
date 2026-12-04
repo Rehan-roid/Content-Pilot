@@ -7,11 +7,11 @@ then helps them decide **what to create**, **optimise the content**, **analyse p
 **Repository:** [Rehan-roid/Content-Pilot](https://github.com/Rehan-roid/Content-Pilot)
 **Default branch:** `main`
 
-> **Status — foundation only.**
-> This branch is the shared project skeleton: directory structure, module boundaries, contracts
-> and conventions. It deliberately contains **no application logic, no endpoints, no models, no
-> datasets and no UI**. Each feature is built by its owner on a separate branch and merged into
-> `main` through a reviewed pull request.
+> **Status — working pipeline.**
+> Upload → M1 extraction → M2 scoring → M3 persistence → M4 results runs end to end.
+> [docs/integration_status.md](docs/integration_status.md) records what is wired, what
+> degrades without an optional dependency and what was not verified. Features still merge into
+> `main` through a reviewed pull request, one owner per directory.
 
 ## Core features
 
@@ -75,7 +75,7 @@ Boundaries, review rules and the working agreement: [docs/ownership.md](docs/own
 ├── frontend/                    # React + TypeScript app               (M4)
 ├── CODEOWNERS
 ├── Makefile
-├── docker-compose.yml           # local Postgres + Redis only
+├── docker-compose.yml           # Postgres + Redis, optional api/web images
 ├── pyproject.toml
 ├── .env.example
 ├── .dockerignore
@@ -112,6 +112,6 @@ make up                       # docker compose up -d  → Postgres + Redis
 
 ## What is intentionally absent
 
-Application logic, FastAPI routes, database models, model training, provider integrations,
-prompt assets, React components and every generated artefact. Those belong to the individual
-branches; this branch must stay mergeable by all four members at once.
+Live provider credentials, trained weights, datasets, uploaded media and every generated
+artefact — `.gitignore` keeps them out of the repository. A signal source without a key
+degrades to its documented fallback rather than inventing numbers.
