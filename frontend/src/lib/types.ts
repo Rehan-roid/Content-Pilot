@@ -220,6 +220,9 @@ export type Clip = {
   hashtags: string[];
   /** 0–100 */
   score: number;
+  rendering_status: "queued" | "rendering" | "ready" | "failed";
+  preview_url: string | null;
+  download_url: string | null;
 };
 
 export type ClipsResult = {

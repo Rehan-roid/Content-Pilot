@@ -69,6 +69,23 @@ async function request<T>(path: string, init: RequestInit = {}, token?: string):
   return res.json() as Promise<T>;
 }
 
+async function requestAppRoute<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(path, { ...init, credentials: "same-origin", cache: "no-store" });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status}).`;
+    let code = "http_error";
+    try {
+      const body = await res.json();
+      detail = body.detail ?? body.title ?? detail;
+      code = body.code ?? code;
+    } catch {
+      // Keep the generic message for a non-JSON error response.
+    }
+    throw new ApiError(detail, res.status, code);
+  }
+  return res.json() as Promise<T>;
+}
+
 // --- Auth and account (server-side only) -----------------------------------
 
 export function signIn(email: string, password: string): Promise<Session> {
@@ -156,10 +173,10 @@ export function checkThumbnail(form: FormData): Promise<ThumbnailCheck> {
 /** form: `file` (long video). */
 export function startClips(form: FormData): Promise<{ id: string }> {
   if (USE_MOCKS) return mock.startClips();
-  return request<{ id: string }>("/api/v1/repurposing", { method: "POST", body: form });
+  return requestAppRoute<{ id: string }>("/api/clips", { method: "POST", body: form });
 }
 
 export function getClips(id: string): Promise<ClipsResult> {
   if (USE_MOCKS) return mock.getClips(id);
-  return request<ClipsResult>(`/api/v1/repurposing/${encodeURIComponent(id)}`);
+  return requestAppRoute<ClipsResult>(`/api/clips/${encodeURIComponent(id)}`);
 }

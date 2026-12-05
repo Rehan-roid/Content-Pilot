@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile, status
+from fastapi.responses import FileResponse
 
 from app.api.dependencies import get_app_settings, get_current_user, get_media_service
 from app.api.schemas import (
@@ -97,3 +98,39 @@ def get_repurposing(
 ) -> ClipsResultSchema:
     """Poll the status and extracted Shorts candidates for a repurposing job."""
     return ClipsResultSchema.model_validate(media.get_repurposing_result(user, job_id))
+
+
+@router.get("/repurposing/{job_id}/clips/{clip_id}/preview")
+def preview_repurposing_clip(
+    job_id: str,
+    clip_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    media: Annotated[MediaService, Depends(get_media_service)],
+) -> FileResponse:
+    """Stream a rendered clip only to its owning authenticated creator."""
+    path = media.get_repurposing_clip_path(user, job_id, clip_id)
+    return FileResponse(
+        path,
+        media_type="video/mp4",
+        filename=f"{clip_id}.mp4",
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@router.get("/repurposing/{job_id}/clips/{clip_id}/download")
+def download_repurposing_clip(
+    job_id: str,
+    clip_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    media: Annotated[MediaService, Depends(get_media_service)],
+) -> FileResponse:
+    """Download a rendered clip after checking job ownership."""
+    path = media.get_repurposing_clip_path(user, job_id, clip_id)
+    return FileResponse(
+        path,
+        media_type="video/mp4",
+        filename=f"{clip_id}.mp4",
+        content_disposition_type="attachment",
+        headers={"Cache-Control": "private, no-store"},
+    )

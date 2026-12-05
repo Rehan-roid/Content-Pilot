@@ -44,6 +44,18 @@ export function ClipsTool() {
                     </span>
                     <span className="text-sm text-muted">{Math.round(clip.end_s - clip.start_s)} s</span>
                   </div>
+                  {clip.preview_url && (
+                    <div className="w-full max-w-xs shrink-0 overflow-hidden rounded-xl bg-black sm:w-48">
+                      <video
+                        className="aspect-[9/16] w-full object-contain"
+                        controls
+                        playsInline
+                        preload="metadata"
+                        src={clip.preview_url}
+                        aria-label={`Preview: ${clip.title}`}
+                      />
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
                     <h2 className="font-display text-xl font-extrabold">{clip.title}</h2>
                     <p className="mt-1">
@@ -57,10 +69,17 @@ export function ClipsTool() {
                     </div>
                   </div>
                   <div className="self-start">
-                    <CopyButton
-                      text={`${clip.title}\n\n${clip.hook}\n\n${clip.hashtags.join(" ")}`}
-                      variant="secondary"
-                    />
+                    <div className="flex flex-wrap gap-2">
+                      {clip.download_url && (
+                        <a href={clip.download_url} download className={buttonClass("secondary")}>
+                          Download MP4
+                        </a>
+                      )}
+                      <CopyButton
+                        text={`${clip.title}\n\n${clip.hook}\n\n${clip.hashtags.join(" ")}`}
+                        variant="secondary"
+                      />
+                    </div>
                   </div>
                 </Card>
               </li>
@@ -78,8 +97,8 @@ export function ClipsTool() {
     return (
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <Card>
-          <ProgressBar value={result?.progress ?? 0} label="Finding the best moments…" />
-          <p className="mt-3 text-sm text-muted">Long videos take a few minutes.</p>
+          <ProgressBar value={result?.progress ?? 0} label="Finding moments and rendering MP4 clips…" />
+          <p className="mt-3 text-sm text-muted">Long videos take a few minutes. Your clips will be playable here when they finish.</p>
         </Card>
         {guide}
       </div>

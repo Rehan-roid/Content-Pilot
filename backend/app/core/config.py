@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     model_dir: Path = Path("var/models")
     max_upload_mb: int = Field(default=500, ge=1)
     max_thumbnail_mb: int = Field(default=15, ge=1)
+    clip_caption_font_size: int = Field(default=22, ge=12, le=48)
+    clip_caption_color: Literal["white", "yellow"] = "white"
+    clip_burned_subtitles: bool = True
 
     def model_post_init(self, __context: Any) -> None:
         """Reject unsafe production defaults before the app starts serving."""
@@ -83,6 +86,10 @@ class Settings(BaseSettings):
     @property
     def uploads_dir(self) -> Path:
         return self.data_dir / "uploads"
+
+    @property
+    def rendered_clips_dir(self) -> Path:
+        return self.data_dir / "clips"
 
     def cors_origin_list(self) -> list[str]:
         """Return deduplicated allowed CORS origins."""
@@ -102,6 +109,7 @@ class Settings(BaseSettings):
         """Create local data and model directories if absent."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.uploads_dir.mkdir(parents=True, exist_ok=True)
+        self.rendered_clips_dir.mkdir(parents=True, exist_ok=True)
         self.model_dir.mkdir(parents=True, exist_ok=True)
         self.sqlite_fallback_path.parent.mkdir(parents=True, exist_ok=True)
 

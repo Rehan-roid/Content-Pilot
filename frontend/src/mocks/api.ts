@@ -317,27 +317,10 @@ export async function checkThumbnail(): Promise<ThumbnailCheck> {
 }
 
 export async function startClips(): Promise<{ id: string }> {
-  await wait(400);
-  const id = `clips-${Date.now()}`;
-  jobs.set(id, Date.now());
-  return { id };
+  throw new Error("Video clip rendering requires the live CreatorPilot backend. Turn off sample data to continue.");
 }
 
 export async function getClips(id: string): Promise<ClipsResult> {
-  await wait(200);
-  const progress = progressOf(id);
-  const done = progress >= 1;
-  return {
-    id,
-    status: done ? "done" : "processing",
-    progress,
-    clips: done
-      ? [
-          { id: "c1", start_s: 62, end_s: 104, title: "The code on every tiffin", hook: "This lid tells a stranger exactly where to go.", hashtags: ["#Mumbai", "#Shorts"], score: 88 },
-          { id: "c2", start_s: 180, end_s: 221, title: "One lunch, four hands", hook: "Your lunch changes hands four times before noon.", hashtags: ["#Dabbawala", "#Shorts"], score: 81 },
-          { id: "c3", start_s: 290, end_s: 318, title: "Faster than an app?", hook: "Delivery apps studied these men. Here's why.", hashtags: ["#IndianHistory", "#Shorts"], score: 74 },
-        ]
-      : [],
-    error: null,
-  };
+  void id;
+  throw new Error("Sample mode does not generate video clips. Turn off sample data to use real rendering.");
 }
