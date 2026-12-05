@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
@@ -140,7 +141,7 @@ def test_anonymous_demo_flow_channels_today_ideas_and_kit(client: TestClient) ->
 
 
 def test_script_analysis_thumbnail_check_and_repurposing(
-    client: TestClient, tmp_path: Path
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # 1. Script analysis
     start_resp = client.post(
@@ -192,6 +193,19 @@ def test_script_analysis_thumbnail_check_and_repurposing(
     # 3. Video repurposing (with ffmpeg-generated MP4 if available, plus invalid-video failure)
     video_file = create_test_video(tmp_path / "clip_source.mp4", duration_s=30)
     if video_file is not None:
+        from app.services import media_service
+
+        real_render_clip = media_service.render_clip
+        source_paths_seen_during_render: list[Path] = []
+
+        def verify_source_lifecycle(source: Path, destination: Path, **kwargs: object) -> float:
+            assert source.is_file()
+            duration = real_render_clip(source, destination, **kwargs)  # type: ignore[arg-type]
+            assert source.is_file()
+            source_paths_seen_during_render.append(source)
+            return duration
+
+        monkeypatch.setattr(media_service, "render_clip", verify_source_lifecycle)
         with video_file.open("rb") as fh:
             rep_start = client.post(
                 "/api/v1/repurposing",
@@ -201,8 +215,41 @@ def test_script_analysis_thumbnail_check_and_repurposing(
         rep_id = rep_start.json()["id"]
         rep_done = client.get(f"/api/v1/repurposing/{rep_id}")
         assert rep_done.status_code == 200
-        assert rep_done.json()["status"] == "done"
+        assert rep_done.json()["status"] == "done", rep_done.json().get("error")
         assert len(rep_done.json()["clips"]) >= 1
+        clip = rep_done.json()["clips"][0]
+        assert clip["rendering_status"] == "ready"
+        assert clip["preview_url"].endswith("/preview")
+        assert clip["download_url"].endswith("/download")
+        preview = client.get(clip["preview_url"])
+        download = client.get(clip["download_url"])
+        assert preview.status_code == 200 and preview.headers["content-type"] == "video/mp4"
+        assert download.status_code == 200
+        assert "attachment" in download.headers["content-disposition"]
+        rendered = Path(client.app.state.settings.rendered_clips_dir) / rep_id / f"{clip['id']}.mp4"
+        from app.services.clip_renderer import probe_video
+
+        info = probe_video(rendered)
+        assert info["duration_seconds"] == pytest.approx(clip["end_s"] - clip["start_s"], abs=0.5)
+        video_stream = next(stream for stream in info["streams"] if stream["codec_type"] == "video")
+        assert (video_stream["width"], video_stream["height"]) == (1080, 1920)
+        assert any(stream["codec_type"] == "audio" for stream in info["streams"])
+        assert source_paths_seen_during_render
+        assert not (Path(client.app.state.settings.uploads_dir) / f"{rep_id}.mp4").exists()
+
+        private_user = client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Private creator",
+                "email": "private@example.com",
+                "password": "strongpassword123",
+            },
+        ).json()
+        private_token = private_user["token"]
+        private_preview = client.get(
+            clip["preview_url"], headers={"Authorization": f"Bearer {private_token}"}
+        )
+        assert private_preview.status_code == 404
 
     # Corrupt video fails job gracefully with creator-readable message
     bad_video_start = client.post(
@@ -213,6 +260,9 @@ def test_script_analysis_thumbnail_check_and_repurposing(
     bad_rep = client.get(f"/api/v1/repurposing/{bad_video_start.json()['id']}").json()
     assert bad_rep["status"] == "failed"
     assert bad_rep["error"]
+    assert not list(
+        Path(client.app.state.settings.uploads_dir).glob(f"{bad_video_start.json()['id']}.*")
+    )
 
     # Real video upload analysis
     if video_file is not None:
@@ -291,6 +341,7 @@ def test_production_requires_sign_in_for_anonymous_callers(tmp_path: Path) -> No
 
     production = Settings(
         app_env="production",
+        allow_anonymous_demo_user=False,
         secret_key="production-secret-key-at-least-32-bytes",
         database_url=f"sqlite:///{(tmp_path / 'prod.db').as_posix()}",
         db_fallback_to_sqlite=False,

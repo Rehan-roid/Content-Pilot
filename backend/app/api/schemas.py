@@ -228,6 +228,9 @@ class ClipSchema(BaseModel):
     hook: str
     hashtags: list[str]
     score: int = Field(ge=0, le=100)
+    rendering_status: Literal["queued", "rendering", "ready", "failed"] = "queued"
+    preview_url: str | None = None
+    download_url: str | None = None
 
 
 class ClipsResultSchema(BaseModel):

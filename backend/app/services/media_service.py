@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import copy
 import logging
+import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,7 @@ from app.db.models import ProcessingJob, ThumbnailAudit, User, UserPreferences
 from app.db.session import DatabaseRuntime, get_runtime
 from app.services.account_service import AccountService
 from app.services.adapters import resolve_feature_extractor, resolve_scoring_intelligence
+from app.services.clip_renderer import ClipRenderError, probe_video, render_clip
 
 logger = logging.getLogger(__name__)
 
@@ -119,8 +122,11 @@ def reconcile_stale_jobs(
         if not stale:
             return 0
         for job in stale:
-            if job.input_path:
-                Path(job.input_path).unlink(missing_ok=True)
+            source_path = Path(job.input_path) if job.input_path else None
+            if source_path:
+                source_path.unlink(missing_ok=True)
+                if job.kind == "repurposing":
+                    shutil.rmtree(source_path.parent.parent / "clips" / job.id, ignore_errors=True)
             job.input_path = None
             job.status = "failed"
             job.progress = 1.0
@@ -343,11 +349,29 @@ class MediaService:
             )
 
         if job.status == "done" and isinstance(job.result_json, dict):
+            clips = job.result_json.get("clips", [])
+            if any(
+                clip.get("rendering_status") != "ready"
+                or not clip.get("preview_url")
+                or not clip.get("download_url")
+                for clip in clips
+            ):
+                logger.error("Repurposing job %s completed without clip references", job.id)
+                return {
+                    "id": job.id,
+                    "status": "failed",
+                    "progress": 1.0,
+                    "clips": [],
+                    "error": (
+                        "This job has no rendered video files. Upload the source again "
+                        "to create playable clips."
+                    ),
+                }
             return {
                 "id": job.id,
                 "status": "done",
                 "progress": 1.0,
-                "clips": job.result_json.get("clips", []),
+                "clips": clips,
                 "error": None,
             }
 
@@ -355,9 +379,45 @@ class MediaService:
             "id": job.id,
             "status": job.status,
             "progress": job.progress,
-            "clips": [],
+            "clips": job.result_json.get("clips", []) if isinstance(job.result_json, dict) else [],
             "error": job.error,
         }
+
+    def get_repurposing_clip_path(self, user: User, job_id: str, clip_id: str) -> Path:
+        """Resolve a completed clip by opaque IDs and enforce job ownership."""
+        job = self._db.scalar(
+            select(ProcessingJob).where(
+                ProcessingJob.id == job_id,
+                ProcessingJob.user_id == user.id,
+                ProcessingJob.kind == "repurposing",
+            )
+        )
+        if job is None or job.status != "done" or not isinstance(job.result_json, dict):
+            raise NotFoundError(
+                "We couldn't find that clip.", title="Clip not found", code="clip_not_found"
+            )
+        clip = next(
+            (
+                row
+                for row in job.result_json.get("clips", [])
+                if row.get("id") == clip_id and row.get("rendering_status") == "ready"
+            ),
+            None,
+        )
+        if clip is None:
+            raise NotFoundError(
+                "We couldn't find that clip.", title="Clip not found", code="clip_not_found"
+            )
+        base = self._settings.rendered_clips_dir.resolve()
+        job_dir = (base / job.id).resolve()
+        path = (job_dir / f"{clip_id}.mp4").resolve()
+        if not path.is_relative_to(job_dir) or not path.is_file():
+            raise NotFoundError(
+                "That clip file is no longer available.",
+                title="Clip unavailable",
+                code="clip_file_not_found",
+            )
+        return path
 
 
 def run_analysis_job(job_id: str, settings: Settings) -> None:
@@ -419,7 +479,7 @@ def run_analysis_job(job_id: str, settings: Settings) -> None:
             if feature_bundle is not None:
                 result_payload["feature_bundle"] = feature_bundle
 
-            job.result_json = result_payload
+            job.result_json = copy.deepcopy(result_payload)
             job.status = "done"
             job.progress = 1.0
             job.error = None
@@ -447,7 +507,7 @@ def run_analysis_job(job_id: str, settings: Settings) -> None:
 
 
 def run_repurposing_job(job_id: str, settings: Settings) -> None:
-    """Background worker that finds short-form clips in an uploaded video."""
+    """Select moments with M1/M2, render every selected interval, then clean input."""
     runtime = get_runtime(settings)
     features_port = resolve_feature_extractor(settings)
     scoring_port = resolve_scoring_intelligence()
@@ -457,13 +517,15 @@ def run_repurposing_job(job_id: str, settings: Settings) -> None:
         if job is None:
             return
         file_path = Path(job.input_path) if job.input_path else None
+        rendered_dir = settings.rendered_clips_dir / job.id
         try:
             job.status = "processing"
             job.progress = 0.25
             db.commit()
 
-            if not job.input_path:
+            if file_path is None or not job.input_path:
                 raise BadRequestError("No uploaded video found for clip extraction.")
+            source_info = probe_video(file_path)
 
             # Resolve user's current niche/language for tailored hashtags
             prefs = db.scalar(select(UserPreferences).where(UserPreferences.user_id == job.user_id))
@@ -485,33 +547,68 @@ def run_repurposing_job(job_id: str, settings: Settings) -> None:
                     title=job.input_title,
                     niche=niche,
                 )
-            job.progress = 0.7
+            job.progress = 0.4
             db.commit()
 
             clips = scoring_port.score_clips(video_feats, niche=niche, language=language)
-            result_payload: dict[str, Any] = {
-                "clips": [
-                    {
-                        "id": c.id,
-                        "start_s": c.start_s,
-                        "end_s": c.end_s,
-                        "title": c.title,
-                        "hook": c.hook,
-                        "hashtags": c.hashtags,
-                        "score": c.score,
-                    }
-                    for c in clips
-                ]
-            }
+            clip_rows: list[dict[str, Any]] = [
+                {
+                    "id": c.id,
+                    "start_s": c.start_s,
+                    "end_s": c.end_s,
+                    "title": c.title,
+                    "hook": c.hook,
+                    "hashtags": c.hashtags,
+                    "score": c.score,
+                    "rendering_status": "queued",
+                    "preview_url": None,
+                    "download_url": None,
+                }
+                for c in clips
+            ]
+            result_payload: dict[str, Any] = {"clips": clip_rows}
             if feature_bundle is not None:
                 result_payload["feature_bundle"] = feature_bundle
             job.result_json = result_payload
+            job.progress = 0.5
+            db.commit()
+            face_detections = (feature_bundle or {}).get("face_detections", [])
+            transcript_segments = (feature_bundle or {}).get("transcript_segments", [])
+            total = max(1, len(clip_rows))
+            for index, clip in enumerate(clip_rows):
+                clip["rendering_status"] = "rendering"
+                job.progress = 0.5 + 0.45 * index / total
+                job.result_json = copy.deepcopy({**result_payload, "clips": clip_rows})
+                db.commit()
+                output_path = rendered_dir / f"{clip['id']}.mp4"
+                render_clip(
+                    file_path,
+                    output_path,
+                    start_s=float(clip["start_s"]),
+                    end_s=float(clip["end_s"]),
+                    source_duration_s=float(source_info["duration_seconds"]),
+                    face_detections=face_detections,
+                    transcript_segments=transcript_segments,
+                    caption_font_size=settings.clip_caption_font_size,
+                    caption_color=settings.clip_caption_color,
+                    burn_subtitles=settings.clip_burned_subtitles,
+                )
+                clip["rendering_status"] = "ready"
+                clip["preview_url"] = f"/api/v1/repurposing/{job.id}/clips/{clip['id']}/preview"
+                clip["download_url"] = f"/api/v1/repurposing/{job.id}/clips/{clip['id']}/download"
+                job.result_json = copy.deepcopy({**result_payload, "clips": clip_rows})
+                job.progress = 0.5 + 0.45 * (index + 1) / total
+                db.commit()
             job.status = "done"
             job.progress = 1.0
             job.error = None
             job.completed_at = datetime.now(UTC)
             db.commit()
         except AppError as exc:
+            if isinstance(job.result_json, dict):
+                for clip in job.result_json.get("clips", []):
+                    if clip.get("rendering_status") != "ready":
+                        clip["rendering_status"] = "failed"
             job.status = "failed"
             job.progress = 1.0
             job.error = exc.detail
@@ -519,12 +616,22 @@ def run_repurposing_job(job_id: str, settings: Settings) -> None:
             db.commit()
         except Exception as exc:  # pragma: no cover - defensive guard
             logger.exception("Repurposing job %s failed", job_id, exc_info=exc)
+            if isinstance(job.result_json, dict):
+                for clip in job.result_json.get("clips", []):
+                    if clip.get("rendering_status") != "ready":
+                        clip["rendering_status"] = "failed"
             job.status = "failed"
             job.progress = 1.0
-            job.error = "We couldn't extract clips from that video. Try uploading MP4 or MOV."
+            job.error = (
+                str(exc)
+                if isinstance(exc, ClipRenderError)
+                else "We couldn't create playable clips from that video. Try uploading MP4 or MOV."
+            )
             job.completed_at = datetime.now(UTC)
             db.commit()
         finally:
+            if job.status != "done":
+                shutil.rmtree(rendered_dir, ignore_errors=True)
             if file_path is not None:
                 file_path.unlink(missing_ok=True)
             # The temp upload is gone; keep the row honest about what still exists.

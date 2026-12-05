@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +70,8 @@ def test_end_to_end_video_analysis_repurposing_and_persistence(
     test_settings: Settings,
     tmp_path: Path,
 ) -> None:
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        pytest.skip("FFmpeg and FFprobe are required for end-to-end clip rendering")
     video_path = _create_opencv_test_video(tmp_path / "creator_draft.avi", duration_s=26)
 
     # 1. Upload real video to /api/v1/analysis
@@ -133,7 +136,7 @@ def test_end_to_end_video_analysis_repurposing_and_persistence(
     rep_resp = client.get(f"/api/v1/repurposing/{rep_id}")
     assert rep_resp.status_code == 200
     rep_body = rep_resp.json()
-    assert rep_body["status"] == "done"
+    assert rep_body["status"] == "done", rep_body
     assert len(rep_body["clips"]) >= 1
 
     with runtime.session_factory() as db:

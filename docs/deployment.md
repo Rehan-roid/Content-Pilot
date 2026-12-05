@@ -14,6 +14,11 @@ control.
 The API image copies `ai-engine/`, `intelligence/`, `recommendation-engine/` and `ml-engine/`
 next to `backend/`. The M1/M2 adapters import them from the repository, not from a package;
 without those directories the container still starts but degrades to the fallback engines.
+The API image also installs FFmpeg/FFprobe. Locally, both binaries must be on `PATH`. Uploaded
+sources are removed after clip rendering; generated MP4 files remain under `DATA_DIR/clips/`.
+Mount `DATA_DIR` on durable storage shared by every API process that serves the jobs. The existing
+Compose `api_data` volume already persists this directory. Jobs still run in the API process, so
+run one API replica unless a shared worker/storage design is added.
 
 The web image inlines every `NEXT_PUBLIC_*` value at build time. An image built without an API
 origin cannot be pointed at one with a run-time environment variable: rebuild it.
@@ -62,6 +67,9 @@ is `frontend/` alone (its `.dockerignore` keeps `node_modules` and `.next` out o
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Sign-in with Google |
 | `ALLOW_DEV_GOOGLE_OAUTH` | Leave `false` in production |
 | `MAX_UPLOAD_MB`, `MAX_THUMBNAIL_MB` | Upload limits in the API, not only the UI |
+| `CLIP_CAPTION_FONT_SIZE` | Transcript caption size (12–48); defaults to 22 |
+| `CLIP_CAPTION_COLOR` | Caption color: `white` or `yellow`; defaults to white |
+| `CLIP_BURNED_SUBTITLES` | Burn captions from available M1 transcript timestamps; defaults to `true` |
 
 Generate a key with:
 
@@ -74,8 +82,8 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 - `GET /health` and `GET /api/v1/health` are the liveness probes; both are safe to poll.
 - A product route without a token must answer `401` with code `missing_token`; anything else
   means demo access is still on.
-- Upload a short video and poll the job to `done`; confirm the row ends `done` / `1.0` with a
-  score, not `failed`.
+- Upload a video and poll `/api/v1/repurposing/{id}` through `done`; play a clip using its preview
+  URL and verify its download endpoint. The API container includes FFmpeg and FFprobe.
 - Check the API logs for `db_fallback=true`: the API served from SQLite, so `DATABASE_URL` is
   wrong or Postgres is unreachable.
 
@@ -85,6 +93,6 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 - A managed database, backups or migrations: the schema is created by `init_database` at
   startup; see [database_schema.md](database_schema.md).
 - A task queue: jobs run in the API process, and a restart fails stale ones on startup.
-- Durable uploads: the API writes to `api_data` (a compose volume); uploads are deleted when a
-  job finishes, so the volume is not a media archive.
+- Object storage: uploaded sources and rendered clips use the existing local persistent `DATA_DIR`
+  volume. Configure durable storage and backups for production; sources are deleted after rendering.
 - A deployment pipeline: the images are built by hand or by whatever CI you add.
